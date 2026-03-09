@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Kinerja MtD dan YtD OSL Gross Area Purwokerto</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+body{
+    font-family: Arial;
+    background:#f4f6f9;
+    margin:20px;
+}
+
+h2{
+    text-align:center;
+}
+
+.kpi-container{
+    display:flex;
+    justify-content:space-evenly;  /* jarak kiri = tengah = kanan */
+    align-items:center;
+    gap:35px;
+    margin-bottom:20px;
+}
+
+.kpi{
+    background:white;
+    padding:12px;
+    width:600px;
+    text-align:center;
+    border-radius:10px;
+    box-shadow:0 3px 8px rgba(0,0,0,0.08);
+}
+.kpi h3{
+    font-size:15px;
+    margin-bottom:5px;
+    font-weight:normal;   /* membuat tidak bold */
+}
+
+.kpi h1{
+    font-size:35px;
+    margin:5px 0;
+}
+
+.upload-box{
+    text-align:center;
+    margin-top:15px;   /* menurunkan seluruh form upload */
+    margin-bottom:15px;
+}
+
+.upload-box p{
+    font-size:13px;
+    margin-bottom:4px;   /* mengecilkan jarak ke tombol Ubah */
+}
+
+.upload-box input{
+    font-size:13px;     /* memperbesar teks di dalam kotak */
+    padding:8px 12px;  /* memperbesar tinggi kotak */
+    width:150px;        /* memperlebar kotak */
+}
+
+.upload-box button{
+    margin-top:20px;
+}
+
+.upload-box button:not(.btn-ubah){
+    font-size:18px;
+    padding:15px 200px;
+}
+
+.loader{
+    border:6px solid #f3f3f3;
+    border-top:6px solid green;
+    border-radius:50%;
+    width:50px;
+    height:50px;
+    animation:spin 1s linear infinite;
+    margin:20px auto;
+    display:none;
+}
+.title-box{
+    background:#b9d7b0;
+    padding:8px 12px;   /* diperkecil */
+    text-align:center;
+    width:45%;          /* sedikit lebih ramping */
+    margin:40px auto 15px auto;
+    border-radius:8px;
+    border:2px solid #4b7f52;
+}
+
+.title-box h2{
+    margin:2px;
+    font-size:25px;   /* biar lebih ringkas */
+}
+
+.title-box p{
+    margin-top:4px;
+    font-size:15px;
+}
+
+.btn-upload{
+    background-color: #28a745;      /* Hijau */
+    color: white;                   /* Tulisan putih */
+    font-size: 18px;                /* Lebih besar */
+    padding: 12px 30px;             /* Tinggi & lebar tombol */
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+.btn-upload:hover{
+    background-color: #218838;      /* Hijau lebih gelap saat hover */
+    transform: scale(1.05);
+}
+
+
+@keyframes spin{
+    100%{transform:rotate(360deg);}
+}
+@media print {
+
+    body{
+        background:white;
+        margin:0;
+    }
+
+    .upload-box,
+    button,
+    input{
+        display:none !important;
+    }
+
+    canvas{
+        page-break-inside: avoid;
+    }
+
+    table{
+        page-break-inside: avoid;
+    }
+
+    .kpi-container{
+        page-break-inside: avoid;
+    }
+
+    *{
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    #dataTable{
+    margin-top:15px;   /* menurunkan tabel */
+}
+}
+
+/* =======================
+MODAL POPUP MTD
+======================= */
+
+.modal{
+    display:none;
+    position:fixed;
+    z-index:1000;
+    left:0;
+    top:0;
+    width:100%;
+    height:100%;
+    background:rgba(0,0,0,0.5);
+
+    overflow:auto;   /* agar bisa scroll jika layar kecil */
+}
+
+.modal-content{
+    background:white;
+    width:650px;          /* popup lebih lebar */
+    max-width:90%;        /* tetap aman jika layar kecil */
+    padding:25px;
+    border-radius:10px;
+    margin:5% auto;
+    box-shadow:0 5px 20px rgba(0,0,0,0.3);
+
+    max-height:85vh;
+    overflow-y:auto;
+}
+
+.modal-content h3{
+    text-align:center;
+    margin-top:0;
+}
+
+.close{
+    float:right;
+    font-size:20px;
+    cursor:pointer;
+}
+
+.modal-content button{
+    width:100%;          /* selebar form */
+    padding:12px;
+    margin-top:10px;
+    background:#28a745;
+    color:white;
+    border:none;
+    border-radius:6px;
+    font-size:16px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.modal-content button:hover{
+    background:#218838;
+}
+
+.mtd-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;   /* membuat isi baris berada di tengah */
+    gap:20px;                 /* jarak antara nama dan input */
+    margin-bottom:10px;
+}
+
+.mtd-row label{
+    width:200px;        /* membuat semua nama cabang sejajar */
+    text-align:right;   /* teks rata kanan agar dekat dengan input */
+}
+
+.mtd-row input{
+    width:35%;          /* kotak lebih panjang */
+    min-width:120px;    /* batas minimum */
+    max-width:200px;    /* agar tidak terlalu besar */
+    padding:7px;
+}
+
+.upload-row{
+    display:flex;
+    justify-content:space-evenly;  /* jarak kiri tengah kanan sama */
+    align-items:center;
+    width:100%;
+    max-width:600px;               /* supaya tidak terlalu melebar */
+    margin:auto;                   /* tetap center di halaman */
+}
+
+.upload-item{
+    text-align:center;
+    flex:1;
+}
+
+.btn-ubah{
+    width:150px;
+    padding:8px 12px;
+    font-size:13px;
+    background:white;
+    color:black;
+    border:1px solid black;   /* garis tipis hitam */
+    border-radius:4px;
+    cursor:pointer;
+    margin-top:0px;   /* membuat tombol lebih dekat ke teks */
+}
+
+.btn-ubah:hover{
+    background:#5a6268;
+}
+
+.mtd-title{
+    margin-bottom:4px;   /* mengurangi jarak ke tombol */
+}
+
+.btn-ubah{
+    margin-top:0px;      /* memastikan tombol tidak turun */
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="title-box">
+    <h2>Kinerja MtD dan YtD</h2>
+    <h2>OSL Gross Area Purwokerto</h2>
+    <p id="tanggalText">Data per -</p>
+</div>
+
+<div class="kpi-container">
+    <div class="kpi">
+        <h3>Target YtD Triwulan 1</h3>
+        <h1>6%</h1>
+    </div>
+    <div class="kpi">
+        <h3>Rata-Rata Pertumbuhan YtD</h3>
+        <h1 id="avgGrowth">0%</h1>
+    </div>
+</div>
+
+<div class="upload-box" id="uploadSection">
+
+<div class="upload-row">
+
+<div class="upload-item">
+<p><b>Tanggal Penarikan Data</b></p>
+<input type="date" id="tanggalInput" required>
+</div>
+
+<div class="upload-item">
+<p><b>Tambahkan File Capaian YtD</b></p>
+<input type="file" id="fileInput" accept=".xlsx,.xls" required>
+</div>
+
+</div>
+
+<br>
+
+    <p class="mtd-title"><b>Pertumbuhan MtD</b></p>
+    <button class="btn-ubah" onclick="toggleMTDForm()">Ubah</button>
+    <br>
+    <br>
+    <br>
+
+    <div id="mtdModal" class="modal">
+
+<div class="modal-content">
+
+<span class="close" onclick="closeMTD()">&times;</span>
+
+<h3>Ubah Pertumbuhan MtD</h3>
+
+<p><b>Nama Kolom</b></p>
+<input type="text" id="namaKolomMTD" placeholder="Contoh: Pertumbuhan MtD Bulan 1">
+<br><br>
+
+<div class="mtd-row">
+<label>CP PURWOKERTO</label>
+<input type="number" id="mtd1">
+</div>
+
+<div class="mtd-row">
+<label>CP CILACAP</label>
+<input type="number" id="mtd2">
+</div>
+
+<div class="mtd-row">
+<label>CP PURBALINGGA</label>
+<input type="number" id="mtd3">
+</div>
+
+<div class="mtd-row">
+<label>CP KEBUMEN</label>
+<input type="number" id="mtd4">
+</div>
+
+<div class="mtd-row">
+<label>CP WONOSOBO</label>
+<input type="number" id="mtd5">
+</div>
+
+<div class="mtd-row">
+<label>CP TEMANGGUNG</label>
+<input type="number" id="mtd6">
+</div>
+
+<div class="mtd-row">
+<label>CP BUMIAYU</label>
+<input type="number" id="mtd7">
+</div>
+
+<div class="mtd-row">
+<label>CPS PASAR WAGE</label>
+<input type="number" id="mtd8">
+</div>
+
+<br><br>
+
+<button class="btn-selesai" onclick="simpanMTD()">Selesai</button>
+
+</div>
+</div>
+
+    <button class="btn-upload" onclick="processFile()">Upload</button>
+
+    <div class="loader" id="loader"></div>
+</div>
+
+<canvas id="chart" height="90"></canvas>
+
+<div style="overflow-x:auto;">
+<div id="tableSection" style="overflow-x:auto; display:none;">
+<table id="dataTable" border="1" cellspacing="0" cellpadding="8" style="width:100%; border-collapse:collapse; text-align:center;">
+    <thead style="background:#5cc44d; color:black; font-weight:bold;">
+        <tr>
+            <th>Nama Cabang</th>
+            <th id="judulMTD">Pertumbuhan MtD Bulan 1</th>
+            <th>OSL Gross 31 Des</th>
+            <th>Capaian YtD</th>
+            <th>Pertumbuhan YtD</th>
+            <th>Selisih Target YtD</th>
+            <th>Kategori Cabang</th>
+            <th>Potensi Reward</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+</div>
+
+<script>
+
+// ==========================
+// DATA OSL DESEMBER (TETAP)
+// ==========================
+
+const oslDesember = {
+    "CP PURWOKERTO": 206378895738,
+    "CP CILACAP": 190971619791,
+    "CP PURBALINGGA": 178464810112,
+    "CP KEBUMEN": 177826326127,
+    "CP WONOSOBO": 173348625234,
+    "CP TEMANGGUNG": 170770729715,
+    "CP BUMIAYU": 150526376078,
+    "CPS PASAR WAGE": 115142396458
+};
+// ==========================
+// DATA MTD BULAN 1 (ISI ANGKA CONTOH - SILAKAN GANTI)
+// ==========================
+const pertumbuhanMTD = {
+    "CP PURWOKERTO": 5.00,
+    "CP CILACAP": 6.54,
+    "CP PURBALINGGA": 8.89,
+    "CP KEBUMEN": 7.72,
+    "CP WONOSOBO": 6.45,
+    "CP TEMANGGUNG": 10.45,
+    "CP BUMIAYU": 6.02,
+    "CPS PASAR WAGE": 2.95
+};
+
+const dataMTDStorage = localStorage.getItem("dataMTD");
+
+if(dataMTDStorage){
+    Object.assign(pertumbuhanMTD, JSON.parse(dataMTDStorage));
+}
+
+// ==========================
+// DATA KATEGORI CABANG (SISTEM)
+// ==========================
+const kategoriCabang = {
+    "CP PURWOKERTO": "C2",
+    "CP CILACAP": "C3",
+    "CP PURBALINGGA": "C3",
+    "CP KEBUMEN": "C3",
+    "CP WONOSOBO": "C3",
+    "CP TEMANGGUNG": "C3",
+    "CP BUMIAYU": "C3",
+    "CPS PASAR WAGE": "C4"
+};
+
+let chart;
+
+function processFile(){
+
+    const file = document.getElementById("fileInput").files[0];
+    const tanggal = document.getElementById("tanggalInput").value;
+    const loader = document.getElementById("loader");
+
+    // ❌ jika keduanya kosong
+    if(!tanggal && !file){
+        alert("Tanggal Penarikan Data dan File Capaian YtD wajib diisi.");
+        return;
+    }
+
+    // ❌ jika tanggal kosong
+    if(!tanggal){
+        alert("Tanggal Penarikan Data wajib diisi.");
+        document.getElementById("tanggalInput").style.border="2px solid red";
+        return;
+    }
+
+    // ❌ jika file kosong
+    if(!file){
+        alert("Tambahkan file Capaian YtD terlebih dahulu.");
+        document.getElementById("fileInput").style.border="2px solid red";
+        return;
+    }
+
+    loader.style.display="block";
+
+    const reader = new FileReader();
+
+    reader.onload = function(e){
+
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data,{type:"array"});
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet,{header:1});
+
+        let labels=[];
+        let dataOSL=[];
+        let dataYTD=[];
+        let dataTarget=[];
+        let totalGrowth=0;
+
+        for(let i=1;i<rows.length;i++){
+
+            let cabang = rows[i][0];
+            let ytd = parseFloat(rows[i][1]);
+
+            if(oslDesember[cabang] && !isNaN(ytd)){
+
+                let osl = oslDesember[cabang];
+
+                // ✅ TARGET NOMINAL (OSL + 6%)
+                let targetNominal = osl * 1.06;
+
+                // Growth %
+                let growth = ((ytd - osl) / osl) * 100;
+
+                labels.push(cabang);
+                dataOSL.push(osl);
+                dataYTD.push(ytd);
+                dataTarget.push(targetNominal);
+
+                totalGrowth += growth;
+            }
+        }
+
+        let avg = totalGrowth / labels.length;
+        document.getElementById("avgGrowth").innerHTML = avg.toFixed(2) + "%";
+
+        loader.style.display="none";
+        document.getElementById("uploadSection").style.display="none";
+        document.getElementById("tableSection").style.display="block";
+        document.querySelector(".title-box").style.margin="0 auto 15px auto";
+
+        createChart(labels,dataOSL,dataYTD,dataTarget);
+        createTable(labels,dataYTD);
+        let tanggalInput = document.getElementById("tanggalInput").value;
+
+if(tanggalInput){
+    let tanggalObj = new Date(tanggalInput);
+
+    let options = { day: '2-digit', month: 'long', year: 'numeric' };
+    let tanggalFormatted = tanggalObj.toLocaleDateString('id-ID', options);
+
+    document.getElementById("tanggalText").innerHTML =
+        "Data per " + tanggalFormatted;
+}
+
+    };
+
+    reader.readAsArrayBuffer(file);
+}
+
+function createChart(labels,osl,ytd,target){
+
+    const ctx = document.getElementById("chart").getContext("2d");
+
+    if(chart) chart.destroy();
+
+    Chart.register(ChartDataLabels);
+
+    chart = new Chart(ctx,{
+        data:{
+            labels:labels,
+            datasets:[
+                {
+                    type:"bar",
+                    label:"OSL Gross 31 Des",
+                    data:osl,
+                    backgroundColor:"rgba(100,180,100,0.7)",
+                    datalabels:{
+                        anchor:'end',
+                        align:'start'
+                    }
+                },
+                {
+                    type:"bar",
+                    label:"Capaian YtD",
+                    data:ytd,
+                    backgroundColor:"rgba(0,100,0,0.8)",
+                    datalabels:{
+                        anchor:'end',
+                        align:'start'
+                    }
+                },
+                {
+                    type:"line",
+                    label:"Target YtD TW 1 (OSL Gross 31 Des + 6%)",
+                    data:target,
+                    borderColor:"orange",
+                    borderWidth:3,
+                    tension:0.3,
+                    fill:false,
+                    pointRadius:5,
+                    datalabels:{
+                        anchor:'end',
+                        align:'top'
+                    }
+                }
+            ]
+        },
+        options:{
+            responsive:true,
+            plugins:{
+    legend:{position:"bottom"},
+    datalabels:{
+        color:'#000',
+        font:{
+            weight:'bold'
+        },
+        formatter: function(value){
+            return (value / 1000000000).toFixed(0) + " M";
+        }
+    }
+},
+
+            scales:{
+                x:{
+        title:{
+            display:true,
+            text:'Nama Cabang',
+            font:{
+                size:14,
+                weight:'bold'
+            }
+        }
+    },
+               y:{
+    beginAtZero:true,
+    ticks:{
+        callback: function(value){
+            return (value / 1000000000).toFixed(0) + " M";
+        }
+    },
+    title:{
+        display:true,
+        text:'OSL Gross 31 Des dan Capaian YtD',
+        font:{
+            size:14,
+            weight:'bold'
+        }
+    }
+}
+
+            }
+        }
+    });
+    window.onbeforeprint = function () {
+        chart.resize();
+    };
+
+    window.onafterprint = function () {
+        chart.resize();
+    };
+}
+function createTable(labels, ytd){ 
+
+    const tbody = document.querySelector("#dataTable tbody");
+    tbody.innerHTML = "";
+
+    labels.forEach((cabang, index) => {
+
+        // ==========================
+        // DATA DASAR
+        // ==========================
+        let oslDes = oslDesember[cabang];      // OSL 31 Des (tetap sistem)
+        let capaianYTD = ytd[index];           // dari file upload
+        let mtd = pertumbuhanMTD[cabang] || 0;
+        let kategori = kategoriCabang[cabang] || "-";
+
+        // ==========================
+        // PERTUMBUHAN YTD
+        // (Upload - Des) / Des * 100
+        // ==========================
+        let pertumbuhanYTD =
+            ((capaianYTD - oslDes) / oslDes) * 100;
+
+        // ==========================
+        // SELISIH TARGET YTD
+        // Target tetap 6%
+        // ==========================
+        let selisih = pertumbuhanYTD - 6;
+
+        // ==========================
+        // POTENSI REWARD
+        // Syarat: Selisih > 0
+        // ==========================
+        let reward = 0;
+
+        if(selisih > 0){
+            if(kategori === "C2") reward = 10000000;
+            else if(kategori === "C3") reward = 7500000;
+            else if(kategori === "C4") reward = 6000000;
+        }
+
+        // ==========================
+        // WARNA SELISIH
+        // ==========================
+        let warnaSelisih = selisih >= 0 ? "green" : "red";
+        let warnaPertumbuhan = pertumbuhanYTD >= 0 ? "green" : "red";
+
+        // ==========================
+        // FORMAT RUPIAH
+        // ==========================
+        const formatRupiah = num =>
+            "Rp " + Number(num).toLocaleString("id-ID");
+
+        // ==========================
+        // RENDER ROW
+        // ==========================
+        tbody.innerHTML += `
+        <tr>
+            <td>${cabang}</td>
+            <td>${mtd.toFixed(2)}%</td>
+            <td>${formatRupiah(oslDes)}</td>
+            <td>${formatRupiah(capaianYTD)}</td>
+            <td style="color:${warnaPertumbuhan}; font-weight:bold;">
+                ${pertumbuhanYTD.toFixed(2)}%
+            </td>
+            <td style="color:${warnaSelisih}; font-weight:bold;">
+                ${selisih.toFixed(2)}%
+            </td>
+            <td>${kategori}</td>
+            <td>${formatRupiah(reward)}</td>
+        </tr>
+        `;
+    });
+}
+
+function toggleMTDForm(){
+    document.getElementById("mtdModal").style.display = "block";
+}
+
+function closeMTD(){
+    document.getElementById("mtdModal").style.display = "none";
+}
+
+function simpanMTD(){
+
+pertumbuhanMTD["CP PURWOKERTO"] = parseFloat(document.getElementById("mtd1").value) || pertumbuhanMTD["CP PURWOKERTO"];
+pertumbuhanMTD["CP CILACAP"] = parseFloat(document.getElementById("mtd2").value) || pertumbuhanMTD["CP CILACAP"];
+pertumbuhanMTD["CP PURBALINGGA"] = parseFloat(document.getElementById("mtd3").value) || pertumbuhanMTD["CP PURBALINGGA"];
+pertumbuhanMTD["CP KEBUMEN"] = parseFloat(document.getElementById("mtd4").value) || pertumbuhanMTD["CP KEBUMEN"];
+pertumbuhanMTD["CP WONOSOBO"] = parseFloat(document.getElementById("mtd5").value) || pertumbuhanMTD["CP WONOSOBO"];
+pertumbuhanMTD["CP TEMANGGUNG"] = parseFloat(document.getElementById("mtd6").value) || pertumbuhanMTD["CP TEMANGGUNG"];
+pertumbuhanMTD["CP BUMIAYU"] = parseFloat(document.getElementById("mtd7").value) || pertumbuhanMTD["CP BUMIAYU"];
+pertumbuhanMTD["CPS PASAR WAGE"] = parseFloat(document.getElementById("mtd8").value) || pertumbuhanMTD["CPS PASAR WAGE"];
+
+function loadMTDForm(){
+
+document.getElementById("mtd1").value = pertumbuhanMTD["CP PURWOKERTO"];
+document.getElementById("mtd2").value = pertumbuhanMTD["CP CILACAP"];
+document.getElementById("mtd3").value = pertumbuhanMTD["CP PURBALINGGA"];
+document.getElementById("mtd4").value = pertumbuhanMTD["CP KEBUMEN"];
+document.getElementById("mtd5").value = pertumbuhanMTD["CP WONOSOBO"];
+document.getElementById("mtd6").value = pertumbuhanMTD["CP TEMANGGUNG"];
+document.getElementById("mtd7").value = pertumbuhanMTD["CP BUMIAYU"];
+document.getElementById("mtd8").value = pertumbuhanMTD["CPS PASAR WAGE"];
+
+}
+
+let namaKolom = document.getElementById("namaKolomMTD").value;
+
+if(namaKolom){
+    document.getElementById("judulMTD").innerText = namaKolom;
+    localStorage.setItem("judulMTD", namaKolom);
+}
+
+/* simpan ke browser */
+localStorage.setItem("dataMTD", JSON.stringify(pertumbuhanMTD));
+alert("Pertumbuhan MtD berhasil diperbarui");
+closeMTD();
+}
+
+
+
+const judulMTD = localStorage.getItem("judulMTD");
+
+if(judulMTD){
+    document.getElementById("judulMTD").innerText = judulMTD;
+    document.getElementById("namaKolomMTD").value = judulMTD;
+}
+
+document.getElementById("mtd1").value = pertumbuhanMTD["CP PURWOKERTO"];
+document.getElementById("mtd2").value = pertumbuhanMTD["CP CILACAP"];
+document.getElementById("mtd3").value = pertumbuhanMTD["CP PURBALINGGA"];
+document.getElementById("mtd4").value = pertumbuhanMTD["CP KEBUMEN"];
+document.getElementById("mtd5").value = pertumbuhanMTD["CP WONOSOBO"];
+document.getElementById("mtd6").value = pertumbuhanMTD["CP TEMANGGUNG"];
+document.getElementById("mtd7").value = pertumbuhanMTD["CP BUMIAYU"];
+document.getElementById("mtd8").value = pertumbuhanMTD["CPS PASAR WAGE"];
+
+window.onload = function(){
+    loadMTDForm();
+}
+
+</script>
+
+</body>
+</html>
